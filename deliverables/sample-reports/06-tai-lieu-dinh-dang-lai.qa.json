@@ -1,0 +1,37 @@
+{
+  "file": "deliverables\\sample-reports\\06-tai-lieu-dinh-dang-lai.docx",
+  "profile": "academic",
+  "status": "pass",
+  "visual_checked": true,
+  "renderer_engine": "word-win",
+  "pdf": "C:\\Project\\vietnamese-docs-style\\artifacts\\sample-qa\\06-tai-lieu-dinh-dang-lai\\06-tai-lieu-dinh-dang-lai.pdf",
+  "png_pages": [
+    "C:\\Project\\vietnamese-docs-style\\artifacts\\sample-qa\\06-tai-lieu-dinh-dang-lai\\page-1.png"
+  ],
+  "pages": [
+    {
+      "page": 1,
+      "width_pt": 595.3,
+      "height_pt": 841.9,
+      "text_lines": 28,
+      "images": 0,
+      "max_x1_pt": 541.4,
+      "detected_page_number": null,
+      "nonwhite_ratio": 0.0359
+    }
+  ],
+  "defects": [],
+  "unchecked": [
+    "Legal applicability, factual accuracy and signatures",
+    "Complete type-specific structure unless required_text is configured",
+    "Theme fonts/colors and conditional table styles",
+    "Text boxes, charts, footnotes/endnotes, tracked revisions and embedded objects",
+    "Number sequence correctness, cross-reference targets and field updates",
+    "Font size and emphasis outside configured named style roles; paragraph spacing"
+  ],
+  "summary": {
+    "errors": 0,
+    "warnings": 0,
+    "page_count": 1
+  }
+}

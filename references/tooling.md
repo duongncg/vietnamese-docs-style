@@ -1,7 +1,7 @@
 # Công cụ và phạm vi kiểm tra
 
 Python 3.10+; cài `pip install -e .` (hoặc `pip install -r requirements.txt` khi giải nén trực tiếp từ `vietnamese-docx.zip` không có `pyproject.toml`), kiểm thử bằng `pip install -e ".[dev]"` (hoặc `requirements-dev.txt`).
-Sau khi cài đặt editable/package, gọi trực tiếp `vndocs <subcmd>`; khi chạy từ gói ZIP độc lập, thay `vndocs <subcmd>` bằng `python scripts/cli.py <subcmd>` (hỗ trợ đầy đủ: `doctor|generate|inspect|validate|render|fill|edit|demo|templates|map|math|layout-edit|diff-layout|paginate|normalize-ooxml|package`) hoặc gọi riêng `python scripts/<tool>.py`.
+Sau khi cài đặt editable/package, gọi trực tiếp `vndocs <subcmd>`; khi chạy từ gói ZIP độc lập, thay `vndocs <subcmd>` bằng `python scripts/cli.py <subcmd>` (hỗ trợ đầy đủ: `doctor|create|generate|format|inspect|validate|render|qa|fill|edit|demo|templates|map|math|layout-edit|diff-layout|paginate|normalize-ooxml|package`) hoặc gọi riêng `python scripts/<tool>.py`.
 Kiểm tra nhanh môi trường và LibreOffice renderer: `python scripts/cli.py doctor` (hoặc `vndocs doctor`).
 LibreOffice là dependency hệ thống riêng để render. Trên Windows có thể chỉ
 định `--renderer` hoặc biến `VNDOCS_RENDERER`; không yêu cầu cài đè phiên bản sẵn.

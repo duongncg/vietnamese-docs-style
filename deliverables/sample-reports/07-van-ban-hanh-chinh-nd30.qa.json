@@ -1,0 +1,59 @@
+{
+  "file": "deliverables\\sample-reports\\07-van-ban-hanh-chinh-nd30.docx",
+  "profile": "administrative",
+  "status": "pass",
+  "visual_checked": true,
+  "renderer_engine": "word-win",
+  "pdf": "C:\\Project\\vietnamese-docs-style\\artifacts\\sample-qa\\07-van-ban-hanh-chinh-nd30\\07-van-ban-hanh-chinh-nd30.pdf",
+  "png_pages": [
+    "C:\\Project\\vietnamese-docs-style\\artifacts\\sample-qa\\07-van-ban-hanh-chinh-nd30\\page-1.png",
+    "C:\\Project\\vietnamese-docs-style\\artifacts\\sample-qa\\07-van-ban-hanh-chinh-nd30\\page-2.png",
+    "C:\\Project\\vietnamese-docs-style\\artifacts\\sample-qa\\07-van-ban-hanh-chinh-nd30\\page-3.png"
+  ],
+  "pages": [
+    {
+      "page": 1,
+      "width_pt": 595.3,
+      "height_pt": 841.9,
+      "text_lines": 39,
+      "images": 0,
+      "max_x1_pt": 556.1,
+      "detected_page_number": null,
+      "nonwhite_ratio": 0.0954
+    },
+    {
+      "page": 2,
+      "width_pt": 595.3,
+      "height_pt": 841.9,
+      "text_lines": 77,
+      "images": 0,
+      "max_x1_pt": 555.7,
+      "detected_page_number": 2,
+      "nonwhite_ratio": 0.074
+    },
+    {
+      "page": 3,
+      "width_pt": 595.3,
+      "height_pt": 841.9,
+      "text_lines": 29,
+      "images": 0,
+      "max_x1_pt": 556.1,
+      "detected_page_number": 3,
+      "nonwhite_ratio": 0.06
+    }
+  ],
+  "defects": [],
+  "unchecked": [
+    "Legal applicability, factual accuracy and signatures",
+    "Complete type-specific structure unless required_text is configured",
+    "Theme fonts/colors and conditional table styles",
+    "Text boxes, charts, footnotes/endnotes, tracked revisions and embedded objects",
+    "Number sequence correctness, cross-reference targets and field updates",
+    "Font size and emphasis outside configured named style roles; paragraph spacing"
+  ],
+  "summary": {
+    "errors": 0,
+    "warnings": 0,
+    "page_count": 3
+  }
+}
