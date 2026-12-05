@@ -10,11 +10,13 @@ try:
     from . import (
         auto_paginate,
         create_demo,
+        create_docx,
         create_templates,
         diff_layout,
         docx_package,
         edit_docx,
         fill_template,
+        format_docx,
         generate_docx,
         inspect_docx,
         layout_edit,
@@ -24,15 +26,18 @@ try:
         package_skill,
         render_docx,
         validate_docx,
+        visual_qa,
     )
 except ImportError:
     import auto_paginate
     import create_demo
+    import create_docx
     import create_templates
     import diff_layout
     import docx_package
     import edit_docx
     import fill_template
+    import format_docx
     import generate_docx
     import inspect_docx
     import layout_edit
@@ -42,12 +47,16 @@ except ImportError:
     import package_skill
     import render_docx
     import validate_docx
+    import visual_qa
 
 COMMANDS = {
+    'create': create_docx.main,
+    'format': format_docx.main,
     'generate': generate_docx.main,
     'inspect': inspect_docx.main,
     'validate': validate_docx.main,
     'render': render_docx.main,
+    'qa': visual_qa.main,
     'fill': fill_template.main,
     'edit': edit_docx.main,
     'map': map_docx.main,
@@ -67,10 +76,13 @@ Vietnamese DOCX creation, inspection, validation, rendering, and packaging CLI.
 
 commands:
   doctor           Check Python, DOCX runtime dependencies, and LibreOffice renderer
+  create           Create a styled DOCX from a multi-profile JSON spec (alias of generate)
+  format           Reformat an existing DOCX into a Design Profile preserving all content
   generate         Build a styled DOCX from a multi-profile JSON spec (and optional --validate)
   inspect          Inspect DOCX geometry, styles, placeholders, and U+00D0 encoding issues
   validate         Inspect a DOCX file against profile or JSON rules
   render           Render a DOCX file to PDF (and optional PNGs) via LibreOffice
+  qa               Run full DOCX validation + PDF/PNG render + visual layout QA
   fill             Fill {{token}} placeholders in a DOCX template
   edit             Patch verified plain-text slots in a retained DOCX
   map              Build a compact structural + spatial anchor map for DOCX editing

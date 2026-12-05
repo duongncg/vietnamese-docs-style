@@ -58,6 +58,9 @@ def _render_via_word_com(source, work_pdf, timeout=150):
         "$word.Visible = $false; "
         "$word.DisplayAlerts = 0; "
         "$doc = $word.Documents.Open($env:VNDOCS_COM_SRC, $false, $true); "
+        "try { $doc.Fields.Update() | Out-Null } catch {}; "
+        "try { foreach ($toc in $doc.TablesOfContents) { $toc.Update() } } catch {}; "
+        "try { $doc.Saved = $true } catch {}; "
         "$doc.ExportAsFixedFormat($env:VNDOCS_COM_DST, 17); "
         "Write-Output 'WORD_COM_OK' "
         "} finally { "
@@ -236,7 +239,17 @@ def render_doc(
 ):
     source = Path(filepath).resolve()
     req_renderer = renderer or os.environ.get('VNDOCS_RENDERER')
-    engine = 'word-win' if req_renderer == 'word-win' else 'libreoffice'
+    if req_renderer == 'auto':
+        if find_renderer(None):
+            engine = 'libreoffice'
+            req_renderer = None
+        elif _is_windows() and find_word_win():
+            engine = 'word-win'
+        else:
+            engine = 'libreoffice'
+            req_renderer = None
+    else:
+        engine = 'word-win' if req_renderer == 'word-win' else 'libreoffice'
     report = {
         'status': 'not_checked',
         'pdf': None,
@@ -288,7 +301,7 @@ def render_doc(
                     return report
                 shutil.copy2(work_pdf, destination)
         else:
-            executable = find_renderer(renderer)
+            executable = find_renderer(req_renderer)
             if not executable:
                 report['message'] = 'LibreOffice unavailable; visual QA not performed'
                 return report
@@ -370,7 +383,7 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('filepath')
     parser.add_argument('--output-dir')
-    parser.add_argument('--renderer', help='LibreOffice path or "word-win" for Windows Word COM')
+    parser.add_argument('--renderer', help='LibreOffice path, "word-win" (Windows Word COM), or "auto"')
     parser.add_argument('--cache-dir', help='Directory for SHA-256 PDF render cache')
     parser.add_argument('--timeout', type=float, default=120)
     parser.add_argument('--png', action='store_true')
