@@ -281,7 +281,8 @@ def normalize_docx_ooxml(src_path, dst_path):
         name = info.filename
         if _is_checked_word_part(name):
             parts_checked.append(name)
-            root = etree.fromstring(raw)
+            parser = etree.XMLParser(resolve_entities=False, no_network=True)
+            root = etree.fromstring(raw, parser)
             v_before = check_element_order(root)
             if v_before:
                 violations_before += len(v_before)

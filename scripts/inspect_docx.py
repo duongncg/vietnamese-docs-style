@@ -9,9 +9,10 @@ from zipfile import BadZipFile, ZipFile
 from docx import Document
 
 try:
-    from . import docx_package, validate_docx
+    from . import docx_package, security, validate_docx
 except ImportError:
     import docx_package
+    import security
     import validate_docx
 
 RE_TOKEN = re.compile(r'\{\{[^{}]+\}\}')
@@ -70,6 +71,7 @@ def inspect_file(filepath):
     by_type = {'token': set(), 'draft_marker': set(), 'legacy_marker': set(), 'dot_fill': set()}
     placeholder_count = 0
     encoding_issues = []
+    untrusted_instruction_warnings = []
     math_inline_count = 0
     math_display_count = 0
 
@@ -103,6 +105,9 @@ def inspect_file(filepath):
                 else:
                     math_inline_count += len(standalone_omaths)
             location = f'{story_name}/paragraph {p_idx}'
+            untrusted_instruction_warnings.extend(
+                security.scan_untrusted_text(text, location=location)
+            )
 
             found_ph = _extract_placeholders(text)
             for kind, matches in found_ph.items():
@@ -160,6 +165,7 @@ def inspect_file(filepath):
             'total': math_inline_count + math_display_count,
         },
         'encoding_issues': encoding_issues,
+        'untrusted_instruction_warnings': untrusted_instruction_warnings,
     }
 
 

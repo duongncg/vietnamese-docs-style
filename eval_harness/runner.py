@@ -21,6 +21,17 @@ from pathlib import Path
 from typing import Any
 
 from eval_harness.grader import grade_case
+from eval_harness.security import (
+    ALLOWED_SANDBOX_MODES,
+    SecurityError,
+    ensure_no_symlink_in_path,
+    minimal_subprocess_env,
+    resolve_within_root,
+    safe_rmtree,
+    validate_manifest_case,
+    validate_safe_id,
+    validate_sandbox_mode,
+)
 from eval_harness.stats import compare_arms, summarize_experiment
 
 ARM_NO_SKILL = "arm0_no_skill"
@@ -69,17 +80,28 @@ def _safe_git_head(repo_root: Path) -> str | None:
 
 
 def _copy_skill_bundle(repo_root: Path, dst_skill_dir: Path) -> None:
+    if dst_skill_dir.is_symlink():
+        raise SecurityError(f"Destination skill directory must not be a symlink: {dst_skill_dir}")
     dst_skill_dir.mkdir(parents=True, exist_ok=True)
     skill_md = repo_root / "SKILL.md"
-    if not skill_md.is_file():
+    if skill_md.is_symlink() or not skill_md.is_file():
         raise FileNotFoundError(f"Missing frozen SKILL.md at {skill_md}")
     shutil.copy2(skill_md, dst_skill_dir / "SKILL.md")
 
     ignore_fn = shutil.ignore_patterns("__pycache__", "*.pyc", "*.pyo", ".pytest_cache")
     for sub in ("references", "scripts", "assets"):
         src_sub = repo_root / sub
+        if src_sub.is_symlink():
+            raise SecurityError(f"Skill subdirectory must not be a symlink: {src_sub}")
         if src_sub.is_dir():
-            shutil.copytree(src_sub, dst_skill_dir / sub, dirs_exist_ok=True, ignore=ignore_fn)
+            shutil.copytree(
+                src_sub,
+                dst_skill_dir / sub,
+                dirs_exist_ok=True,
+                ignore=ignore_fn,
+                symlinks=False,
+                ignore_dangling_symlinks=True,
+            )
 
 
 def prepare_arm_workspace(
@@ -90,33 +112,58 @@ def prepare_arm_workspace(
     *,
     standards_guide_path: str | Path | None = None,
     repo_root: str | Path | None = None,
+    workspace_root: str | Path | None = None,
     clean: bool = True,
 ) -> dict[str, Any]:
     """Prepare an isolated per-(case, arm) temporary workspace with strict arm isolation."""
     if arm not in ALL_ARMS:
         raise ValueError(f"Unknown arm {arm!r}; expected one of {ALL_ARMS}")
 
+    validate_manifest_case(case)
     cid = case["case_id"]
     cdir = Path(corpus_dir)
     wdir = Path(work_dir)
     root = Path(repo_root) if repo_root is not None else _repo_root()
 
-    if clean and wdir.exists():
-        shutil.rmtree(wdir)
-    wdir.mkdir(parents=True, exist_ok=True)
+    if workspace_root is not None:
+        wdir_resolved = resolve_within_root(
+            workspace_root, wdir, must_exist=False, expect_file=False, allow_equal=False
+        )
+        allowed_delete_root = Path(workspace_root).resolve(strict=True)
+    else:
+        ensure_no_symlink_in_path(wdir)
+        wdir_resolved = wdir.resolve(strict=False)
+        if wdir_resolved.parent == wdir_resolved:
+            raise SecurityError(f"Refusing filesystem root as work_dir: {wdir_resolved}")
+        if wdir_resolved == root.resolve(strict=False):
+            raise SecurityError(f"Refusing repo_root as work_dir: {wdir_resolved}")
+        allowed_delete_root = wdir_resolved.parent
 
-    src_origin = cdir / case["source_docx_relpath"]
-    if not src_origin.is_file():
-        raise FileNotFoundError(f"Source DOCX missing for {cid}: {src_origin}")
-    src_local = wdir / "src.docx"
+    if clean and wdir_resolved.exists():
+        safe_rmtree(wdir_resolved, allowed_delete_root)
+    wdir_resolved.mkdir(parents=True, exist_ok=True)
+
+    src_origin = resolve_within_root(
+        cdir,
+        case["source_docx_relpath"],
+        must_exist=True,
+        expect_file=True,
+        require_relative=True,
+    )
+    src_local = wdir_resolved / "src.docx"
     shutil.copy2(src_origin, src_local)
 
     att_paths: list[str] = []
     for att in case.get("attachments") or []:
-        att_origin = cdir / att["relpath"]
-        if not att_origin.is_file():
-            raise FileNotFoundError(f"Attachment missing for {cid}: {att_origin}")
-        att_local = wdir / Path(att["relpath"]).name
+        att_origin = resolve_within_root(
+            cdir,
+            att["relpath"],
+            must_exist=True,
+            expect_file=True,
+            require_relative=True,
+        )
+        att_name = validate_safe_id(att_origin.name, field="attachment_filename")
+        att_local = wdir_resolved / att_name
         shutil.copy2(att_origin, att_local)
         att_paths.append(str(att_local))
 
@@ -124,21 +171,22 @@ def prepare_arm_workspace(
     skill_dir_local: Path | None = None
     if arm == ARM_STANDARDS_ONLY:
         guide_src = Path(standards_guide_path) if standards_guide_path is not None else (root / _DEFAULT_STANDARDS_RELPATH)
+        ensure_no_symlink_in_path(guide_src)
         if not guide_src.is_file():
             raise FileNotFoundError(f"Standards guide missing: {guide_src}")
-        standards_local = wdir / "STANDARDS_GUIDE.md"
+        standards_local = wdir_resolved / "STANDARDS_GUIDE.md"
         shutil.copy2(guide_src, standards_local)
     elif arm == ARM_FULL_SKILL:
-        skill_dir_local = wdir / "skill"
+        skill_dir_local = wdir_resolved / "skill"
         _copy_skill_bundle(root, skill_dir_local)
 
     return {
         "case_id": cid,
         "arm": arm,
-        "work_dir": str(wdir),
+        "work_dir": str(wdir_resolved),
         "src_docx": str(src_local),
-        "dst_docx": str(wdir / f"{cid}.docx"),
-        "result_json": str(wdir / f"{cid}.result.json"),
+        "dst_docx": str(wdir_resolved / f"{cid}.docx"),
+        "result_json": str(wdir_resolved / f"{cid}.result.json"),
         "attachment_paths": att_paths,
         "standards_guide": str(standards_local) if standards_local else None,
         "skill_dir": str(skill_dir_local) if skill_dir_local else None,
@@ -460,6 +508,7 @@ def _run_codex_popen_with_grace(
     transcript_path: Path,
     stderr_path: Path,
     *,
+    cwd: Path,
     timeout_sec: int,
     grace_sec: float = 3.0,
 ) -> tuple[int, bool]:
@@ -475,6 +524,7 @@ def _run_codex_popen_with_grace(
     ):
         proc = subprocess.Popen(
             cmd,
+            cwd=str(cwd),
             stdin=subprocess.PIPE,
             stdout=out_f,
             stderr=err_f,
@@ -526,11 +576,16 @@ def run_codex_case(
     codex_bin: str | None = None,
 ) -> dict[str, Any]:
     """Execute one isolated (case, arm) trial via non-interactive `codex exec --json`."""
+    validate_sandbox_mode(sandbox)
+    validate_manifest_case(case)
     binary = codex_bin or shutil.which("codex")
     if not binary:
         raise FileNotFoundError("`codex` CLI binary not found on PATH.")
 
     wdir = Path(ws_info["work_dir"])
+    ensure_no_symlink_in_path(wdir)
+    if not wdir.is_dir():
+        raise FileNotFoundError(f"Workspace directory missing: {wdir}")
     prompt_text = build_arm_prompt(case, ws_info)
     (wdir / "prompt.txt").write_text(prompt_text, encoding="utf-8")
 
@@ -577,13 +632,14 @@ def run_codex_case(
         if src_auth.is_file():
             shutil.copy2(src_auth, Path(clean_codex_home) / "auth.json")
         (Path(clean_codex_home) / "config.toml").write_text('approval_policy = "never"\n', encoding="utf-8")
-        run_env = {**os.environ, "CODEX_HOME": clean_codex_home}
+        run_env = minimal_subprocess_env({"CODEX_HOME": clean_codex_home})
         returncode, timed_out = _run_codex_popen_with_grace(
             cmd,
             prompt_text,
             run_env,
             transcript_path,
             stderr_path,
+            cwd=wdir,
             timeout_sec=timeout_sec,
         )
     elapsed = time.monotonic() - t0
@@ -657,9 +713,10 @@ def evaluate_experiment(
     run_render: bool = True,
     renderer_backend: str = "libreoffice",
     repo_root: str | Path | None = None,
+    workspace_root: str | Path | None = None,
 ) -> dict[str, Any]:
     """Independently grade every (case, arm, trial) record and run full statistical comparison."""
-    case_map = {c["case_id"]: c for c in cases}
+    case_map = {validate_manifest_case(c)["case_id"]: c for c in cases}
     cdir = Path(corpus_dir)
     root = Path(repo_root) if repo_root is not None else _repo_root()
 
@@ -669,12 +726,28 @@ def evaluate_experiment(
     models_seen: set[str] = set()
 
     for rec in run_records:
-        cid = rec["case_id"]
+        cid = validate_safe_id(rec.get("case_id"), field="case_id")
         arm = rec["arm"]
         arms_seen.add(arm)
         case = case_map[cid]
-        src_docx = cdir / case["source_docx_relpath"]
-        wdir = Path(rec["work_dir"])
+        src_docx = resolve_within_root(
+            cdir,
+            case["source_docx_relpath"],
+            must_exist=True,
+            expect_file=True,
+            require_relative=True,
+        )
+        if workspace_root is not None:
+            wdir = resolve_within_root(
+                workspace_root,
+                rec["work_dir"],
+                must_exist=False,
+                expect_file=False,
+                allow_equal=False,
+            )
+        else:
+            wdir = Path(rec["work_dir"])
+            ensure_no_symlink_in_path(wdir)
 
         res = grade_case(
             case,
@@ -876,12 +949,17 @@ def append_val_registry(
 
 
 def _load_manifest_cases(manifest_path: str | Path, case_filter: list[str] | None = None) -> list[dict[str, Any]]:
-    raw = json.loads(Path(manifest_path).read_text(encoding="utf-8"))
+    mpath = Path(manifest_path)
+    ensure_no_symlink_in_path(mpath)
+    raw = json.loads(mpath.read_text(encoding="utf-8"))
     cases = raw["cases"] if isinstance(raw, dict) and "cases" in raw else raw
+    if not isinstance(cases, list):
+        raise SecurityError("Manifest must contain a JSON array of cases or an object with 'cases' list")
+    validated = [validate_manifest_case(c) for c in cases]
     if case_filter:
-        wanted = set(case_filter)
-        cases = [c for c in cases if c["case_id"] in wanted]
-    return cases
+        wanted = {validate_safe_id(cf, field="case_filter") for cf in case_filter}
+        validated = [c for c in validated if c["case_id"] in wanted]
+    return validated
 
 
 def main() -> int:
@@ -905,7 +983,7 @@ def main() -> int:
     p_run.add_argument("--cases", nargs="*", default=None)
     p_run.add_argument("--model", default=None)
     p_run.add_argument("--reasoning-effort", default=None)
-    p_run.add_argument("--sandbox", default="workspace-write", choices=["read-only", "workspace-write", "danger-full-access"])
+    p_run.add_argument("--sandbox", default="workspace-write", choices=list(ALLOWED_SANDBOX_MODES))
     p_run.add_argument("--workers", type=int, default=1)
     p_run.add_argument("--resume", action="store_true")
     p_run.add_argument("--timeout-sec", type=int, default=300)
@@ -924,16 +1002,22 @@ def main() -> int:
 
     if args.cmd == "prepare":
         cases = _load_manifest_cases(args.manifest, args.cases)
+        for arm in args.arms:
+            if arm not in ALL_ARMS:
+                raise SecurityError(f"Unsupported arm: {arm!r}")
+        if args.trials < 1:
+            raise SecurityError("trials must be >= 1")
         out_root = Path(args.out_dir)
+        ensure_no_symlink_in_path(out_root)
         out_root.mkdir(parents=True, exist_ok=True)
         run_entries: list[dict[str, Any]] = []
         for t_idx in range(args.trials):
             for arm in args.arms:
                 for case in cases:
                     wdir = out_root / arm / f"trial_{t_idx}" / case["case_id"]
-                    ws = prepare_arm_workspace(case, args.corpus_dir, wdir, arm)
+                    ws = prepare_arm_workspace(case, args.corpus_dir, wdir, arm, workspace_root=out_root)
                     prompt = build_arm_prompt(case, ws)
-                    (wdir / "prompt.txt").write_text(prompt, encoding="utf-8")
+                    (Path(ws["work_dir"]) / "prompt.txt").write_text(prompt, encoding="utf-8")
                     run_entries.append({"case_id": case["case_id"], "arm": arm, "trial_index": t_idx, **ws})
         (out_root / "runs_manifest.json").write_text(
             json.dumps({"runs": run_entries}, ensure_ascii=False, indent=2),
@@ -943,8 +1027,15 @@ def main() -> int:
         return 0
 
     if args.cmd == "run":
+        validate_sandbox_mode(args.sandbox)
+        for arm in args.arms:
+            if arm not in ALL_ARMS:
+                raise SecurityError(f"Unsupported arm: {arm!r}")
+        if args.trials < 1:
+            raise SecurityError("trials must be >= 1")
         cases = _load_manifest_cases(args.manifest, args.cases)
         out_root = Path(args.out_dir)
+        ensure_no_symlink_in_path(out_root)
         out_root.mkdir(parents=True, exist_ok=True)
         progress_path = out_root / "runs_progress.jsonl"
         jobs = [
@@ -969,7 +1060,7 @@ def main() -> int:
             if rec is None:
                 if quota_abort.is_set():
                     return None
-                ws = prepare_arm_workspace(case, args.corpus_dir, wdir, arm)
+                ws = prepare_arm_workspace(case, args.corpus_dir, wdir, arm, workspace_root=out_root)
                 rec = run_codex_case(
                     case,
                     ws,
@@ -1046,7 +1137,7 @@ def main() -> int:
             )
             return 2
 
-        report = evaluate_experiment(cases, run_records, args.corpus_dir, run_render=not args.no_render)
+        report = evaluate_experiment(cases, run_records, args.corpus_dir, run_render=not args.no_render, workspace_root=out_root)
         (out_root / "benchmark_report.json").write_text(
             json.dumps(report, ensure_ascii=False, indent=2),
             encoding="utf-8",
@@ -1060,7 +1151,7 @@ def main() -> int:
         cases = _load_manifest_cases(args.manifest, args.cases)
         rm = json.loads(Path(args.runs_manifest).read_text(encoding="utf-8"))
         run_records = rm["runs"] if isinstance(rm, dict) and "runs" in rm else rm
-        report = evaluate_experiment(cases, run_records, args.corpus_dir, run_render=not args.no_render)
+        report = evaluate_experiment(cases, run_records, args.corpus_dir, run_render=not args.no_render, workspace_root=out_root)
         Path(args.out_json).write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
         if args.out_md:
             Path(args.out_md).write_text(render_experiment_markdown(report), encoding="utf-8")

@@ -16,6 +16,7 @@ from typing import Any
 from eval_harness.grader import grade_case
 from eval_harness.ooxml_reader import inspect_docx
 from eval_harness.render_inspector import render_pages_png, render_to_pdf
+from eval_harness.security import resolve_within_root, validate_safe_relpath
 
 _FORBIDDEN_PROMPT_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
     ("vndocs", re.compile(r"\bvndocs\b", re.IGNORECASE)),
@@ -319,7 +320,9 @@ def verify_solvability(
     neg_fails = 0
     for case in cases:
         cid = case["case_id"]
-        src_docx = cdir / case["source_docx_relpath"]
+        src_docx = resolve_within_root(
+            cdir, case["source_docx_relpath"], must_exist=True, expect_file=True, require_relative=True
+        )
         pos_res = grade_case(case, src_docx, pdir / cid, run_render=run_render)
         neg_res = grade_case(case, src_docx, ndir / cid, run_render=run_render)
         p_ok = pos_res["hit"] == 1
@@ -356,11 +359,11 @@ def _compute_sealed_hashes(
     bundle_hasher = hashlib.sha256()
     manifest_sha = _sha256_file(mpath)
 
-    rel_files: list[Path] = [Path(sealed_manifest_relpath)]
+    rel_files: list[Path] = [validate_safe_relpath(sealed_manifest_relpath, field="sealed_manifest_relpath")]
     for c in cases:
-        rel_files.append(Path(c["source_docx_relpath"]))
+        rel_files.append(validate_safe_relpath(c["source_docx_relpath"], field="source_docx_relpath"))
         for att in c.get("attachments") or []:
-            rel_files.append(Path(att["relpath"]))
+            rel_files.append(validate_safe_relpath(att["relpath"], field="attachment.relpath"))
 
     seen_rel: set[str] = set()
     for rel in sorted(rel_files, key=lambda p: p.as_posix()):
@@ -368,7 +371,8 @@ def _compute_sealed_hashes(
         if rel_posix in seen_rel:
             continue
         seen_rel.add(rel_posix)
-        data = (sroot / rel).read_bytes()
+        resolved_rel = resolve_within_root(sroot, rel_posix, must_exist=True, expect_file=True, require_relative=True)
+        data = resolved_rel.read_bytes()
         bundle_hasher.update(rel_posix.encode("utf-8") + b"\x00")
         bundle_hasher.update(hashlib.sha256(data).hexdigest().encode("ascii") + b"\n")
     return bundle_hasher.hexdigest(), manifest_sha, cases
@@ -729,13 +733,16 @@ def prepare_blind_audit_from_report(
         if not dst_docx.is_file():
             continue
         case = case_map[cid]
+        src_docx_safe = resolve_within_root(
+            cdir, case["source_docx_relpath"], must_exist=True, expect_file=True, require_relative=True
+        )
         run_items.append(
             {
                 "case_id": cid,
                 "arm": arm,
                 "model": row.get("model_id"),
                 "prompt_vi": case.get("prompt_vi", ""),
-                "src_docx": str(cdir / case["source_docx_relpath"]),
+                "src_docx": str(src_docx_safe),
                 "dst_docx": str(dst_docx),
             }
         )

@@ -30,6 +30,7 @@ from eval_harness.render_inspector import (
     render_to_pdf,
 )
 from eval_harness.schema_validator import validate_package
+from eval_harness.security import resolve_within_root, validate_safe_id
 
 
 def _sha256(path: Path) -> str:
@@ -943,9 +944,13 @@ def grade_directory(
     sdir = Path(submission_dir)
     results = []
     for case in cases:
-        cid = case.get("case_id") or case["id"]
+        cid = validate_safe_id(case.get("case_id") or case["id"], field="case_id")
         src_rel = case.get("source_docx_relpath")
-        src_docx = cdir / src_rel if src_rel else (cdir / f"{cid}.docx")
+        src_docx = (
+            resolve_within_root(cdir, src_rel, must_exist=True, expect_file=True, require_relative=True)
+            if src_rel
+            else resolve_within_root(cdir, f"{cid}.docx", must_exist=True, expect_file=True, require_relative=True)
+        )
         results.append(
             grade_case(
                 case,
