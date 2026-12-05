@@ -4,8 +4,8 @@ import math
 from copy import deepcopy
 from pathlib import Path
 
-PROFILES = ('office', 'administrative', 'academic', 'proposal', 'minutes-administrative',
-            'minutes-general', 'party', 'custom')
+PROFILES = ('office', 'administrative', 'academic', 'professional', 'proposal',
+            'minutes-administrative', 'minutes-general', 'party', 'custom')
 # Profiles with an official layout: hidden first-page PAGE field, 1 cm first-line
 # indent and plain-text dash bullets. 'party' follows Hướng dẫn 05-HD/VPTW (2026).
 ADMIN = ('administrative', 'minutes-administrative', 'party')
@@ -17,17 +17,20 @@ def load_rules(profile='administrative', config=None):
         raise ValueError(f'Unknown profile: {profile}')
     rules = {
         'profile': profile, 'source': 'Skill defaults; not a compliance certificate',
-        'font': None if profile == 'custom' else 'Times New Roman',
-        'color': None if profile == 'custom' else '000000',
-        'body_size_pt': 14 if profile == 'party' else 13, 'line_spacing': 1.15,
+        'font': None if profile == 'custom' else ('Calibri' if profile == 'professional' else 'Times New Roman'),
+        'color': None if profile in ('custom', 'professional') else '000000',
+        'body_size_pt': 14 if profile == 'party' else (11 if profile == 'professional' else 13), 'line_spacing': 1.15,
         'line_spacing_exact_pt': 20 if profile == 'party' else None,
-        'page_number_size_pt': 14 if profile == 'party' else 13,
+        'page_number_size_pt': 14 if profile == 'party' else (10 if profile == 'professional' else 13),
         'page_cm': None if profile == 'custom' else [21.0, 29.7],
         'allow_landscape': profile != 'custom',
         'margins_cm': (deepcopy(PARTY_MARGINS_CM) if profile == 'party'
                        else {'left': [3.0, 3.5], 'right': [1.5, 2.0],
                              'top': [2.0, 2.5], 'bottom': [2.0, 2.5]}
-                       if profile in ADMIN else {}),
+                       if profile in ADMIN
+                       else {'left': [1.8, 3.0], 'right': [1.5, 2.5],
+                             'top': [1.8, 3.0], 'bottom': [1.8, 3.0]}
+                       if profile == 'professional' else {}),
         'sections': [], 'style_rules': {}, 'required_text': [], 'forbid_bullets': False,
         'forbid_shading': False,
     }

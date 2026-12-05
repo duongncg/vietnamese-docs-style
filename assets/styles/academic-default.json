@@ -1,0 +1,24 @@
+{
+  "id": "academic",
+  "label": "Profile A: Vietnamese Academic Report",
+  "page_cm": [21.0, 29.7],
+  "margins_cm": {"left": 3.0, "right": 2.0, "top": 2.5, "bottom": 2.5},
+  "font": "Times New Roman",
+  "body_size_pt": 13,
+  "line_spacing": 1.15,
+  "palette": "monochrome",
+  "bibliography_style": "ieee",
+  "styles": {
+    "Normal": {"size_pt": 13, "space_after_pt": 6, "line_spacing": 1.15, "widow_control": true},
+    "Title": {"size_pt": 16, "bold": true, "space_before_pt": 12, "space_after_pt": 6, "keep_with_next": true},
+    "Subtitle": {"size_pt": 13, "italic": true, "space_after_pt": 10, "keep_with_next": true},
+    "Heading 1": {"size_pt": 14, "bold": true, "space_before_pt": 14, "space_after_pt": 6, "keep_with_next": true},
+    "Heading 2": {"size_pt": 13, "bold": true, "space_before_pt": 10, "space_after_pt": 4, "keep_with_next": true},
+    "Heading 3": {"size_pt": 13, "bold": true, "italic": true, "space_before_pt": 8, "space_after_pt": 4, "keep_with_next": true},
+    "Caption": {"size_pt": 11, "italic": true, "space_before_pt": 4, "space_after_pt": 6},
+    "Quote": {"size_pt": 12, "italic": true, "left_indent_cm": 1.0, "space_before_pt": 6, "space_after_pt": 6},
+    "Table Text": {"size_pt": 11, "space_before_pt": 2, "space_after_pt": 2, "line_spacing": 1.1},
+    "Bibliography": {"size_pt": 12, "hanging_indent_cm": 1.27, "space_after_pt": 4},
+    "Equation": {"size_pt": 13, "space_before_pt": 6, "space_after_pt": 6}
+  }
+}

@@ -2,6 +2,7 @@
 import argparse
 import json
 import sys
+import tempfile
 from pathlib import Path
 
 from docx import Document
@@ -11,13 +12,15 @@ from docx.oxml.ns import qn
 from docx.shared import Cm, Pt
 
 try:
-    from . import build_docx, document_rules, docx_package, math_omml, validate_docx
+    from . import build_docx, design_profiles, document_rules, docx_package, math_omml, validate_docx, visual_charts
 except ImportError:
     import build_docx
+    import design_profiles
     import document_rules
     import docx_package
     import math_omml
     import validate_docx
+    import visual_charts
 
 ALIGN_MAP = {
     'left': WD_ALIGN_PARAGRAPH.LEFT,
@@ -200,13 +203,14 @@ def _render_general_header(doc, spec, body_size_pt):
                    size_pt=body_size_pt, after_pt=4)
 
 
-def _render_body_blocks(doc, spec, profile, rules):
+def _render_body_blocks(doc, spec, profile, rules, *, temp_dir=None, palette=None):
     is_official = profile in document_rules.ADMIN
     body_size_pt = rules['body_size_pt']
     spacing = Pt(rules['line_spacing_exact_pt']) if rules['line_spacing_exact_pt'] else rules['line_spacing']
     doc_parse_math = bool(spec.get('parse_math', True))
     text_font = rules['font'] or 'Times New Roman'
-    color = rules['color'] or '000000'
+    pal = design_profiles.get_palette(palette, profile=profile) if (palette or profile == 'professional') else None
+    color = pal['text'] if pal else (rules['color'] or '000000')
 
     for block in spec['body']:
         if not isinstance(block, dict) or 'type' not in block:
@@ -303,6 +307,10 @@ def _render_body_blocks(doc, spec, profile, rules):
                 doc, block['headers'], block['rows'], profile=profile,
                 col_widths_cm=col_widths_cm, font_size_pt=tbl_font_pt,
                 parse_math=block_parse_math,
+                zebra=block.get('zebra'),
+                caption=block.get('caption'),
+                source=block.get('source'),
+                palette=palette,
             )
             for row in table.rows:
                 _prevent_row_split(row)
@@ -316,6 +324,74 @@ def _render_body_blocks(doc, spec, profile, rules):
             build_docx.add_math(
                 doc, latex, display=display, number=number, align=align,
                 size_pt=body_size_pt, text_font=text_font, color=color,
+            )
+        elif kind == 'toc':
+            build_docx.add_toc(
+                doc,
+                title=block.get('title', 'MỤC LỤC'),
+                levels=block.get('levels', '1-3'),
+                page_break_after=bool(block.get('page_break_after', False)),
+            )
+        elif kind == 'list_of_tables':
+            build_docx.add_list_of_tables(
+                doc,
+                title=block.get('title', 'DANH MỤC BẢNG'),
+                page_break_after=bool(block.get('page_break_after', False)),
+            )
+        elif kind == 'list_of_figures':
+            build_docx.add_list_of_figures(
+                doc,
+                title=block.get('title', 'DANH MỤC HÌNH'),
+                page_break_after=bool(block.get('page_break_after', False)),
+            )
+        elif kind == 'quote':
+            bdr = pal['accent'] if pal else '4A5568'
+            build_docx.add_quote(doc, block['text'], attribution=block.get('attribution'), border_color=bdr)
+        elif kind == 'callout':
+            build_docx.add_callout(
+                doc,
+                block.get('title', ''),
+                block['text'],
+                variant=block.get('variant', 'info'),
+                palette=palette,
+                profile=profile,
+            )
+        elif kind == 'kpi_grid':
+            build_docx.add_kpi_grid(doc, block['items'], palette=palette, profile=profile)
+        elif kind == 'columns':
+            build_docx.add_columns_block(doc, block['columns'], palette=palette, profile=profile)
+        elif kind == 'figure':
+            build_docx.add_figure(
+                doc,
+                block['path'],
+                block.get('caption', ''),
+                width_cm=block.get('width_cm'),
+                source=block.get('source'),
+            )
+        elif kind in ('chart', 'diagram'):
+            if temp_dir is None:
+                raise ValueError('Internal error: temp_dir required for chart/diagram rendering')
+            chart_spec = dict(block)
+            chart_spec.setdefault('kind', 'diagram' if kind == 'diagram' else block.get('chart_kind', 'bar'))
+            chart_spec.setdefault('palette', palette)
+            chart_spec.setdefault('profile', profile)
+            idx_num = len(list(Path(temp_dir).glob('visual_*.png'))) + 1
+            png_path = Path(temp_dir) / f'visual_{idx_num}.png'
+            visual_charts.render_visual(chart_spec, png_path)
+            build_docx.add_figure(
+                doc,
+                png_path,
+                block.get('caption') or block.get('title', 'Biểu đồ'),
+                width_cm=block.get('width_cm'),
+                source=block.get('source'),
+            )
+        elif kind == 'bibliography':
+            default_bib = 'apa' if profile == 'professional' else 'ieee'
+            build_docx.add_bibliography(
+                doc,
+                block['entries'],
+                style=block.get('style', default_bib),
+                title=block.get('title', 'TÀI LIỆU THAM KHẢO'),
             )
         elif kind == 'page_break':
             doc.add_page_break()
@@ -391,16 +467,58 @@ def generate_from_spec(spec, output_path, config=None):
     if not isinstance(body, list) or not body:
         raise ValueError('Spec must contain a non-empty "body" list')
 
+    palette = spec.get('palette')
     rules = document_rules.load_rules(profile, config)
     doc = Document()
-    build_docx.setup_document(doc, profile, config)
+    build_docx.setup_document(doc, profile, config, palette=palette)
 
-    if profile in document_rules.ADMIN:
+    if spec.get('auto_heading_numbering'):
+        num_style = spec['auto_heading_numbering'] if isinstance(spec['auto_heading_numbering'], str) else 'decimal'
+        build_docx.setup_heading_numbering(doc, style=num_style)
+
+    cover = spec.get('cover_page')
+    if isinstance(cover, dict):
+        build_docx.add_cover_page(
+            doc,
+            cover.get('organization', ''),
+            cover.get('title', spec.get('title', '')),
+            cover.get('subtitle', spec.get('subtitle', '')),
+            cover.get('metadata_rows') or [],
+            location=cover.get('location'),
+            year=cover.get('year'),
+        )
+    elif profile in document_rules.ADMIN:
         _render_official_header(doc, spec, profile, rules['body_size_pt'])
     else:
         _render_general_header(doc, spec, rules['body_size_pt'])
 
-    _render_body_blocks(doc, spec, profile, rules)
+    with tempfile.TemporaryDirectory(prefix='vndocs-gen-') as tmp_dir:
+        _render_body_blocks(doc, spec, profile, rules, temp_dir=tmp_dir, palette=palette)
+
+    if spec.get('bibliography'):
+        bib_cfg = spec['bibliography']
+        if isinstance(bib_cfg, list):
+            build_docx.add_bibliography(doc, bib_cfg, style='apa' if profile == 'professional' else 'ieee')
+        elif isinstance(bib_cfg, dict):
+            build_docx.add_bibliography(
+                doc,
+                bib_cfg.get('entries') or [],
+                style=bib_cfg.get('style', 'apa' if profile == 'professional' else 'ieee'),
+                title=bib_cfg.get('title', 'TÀI LIỆU THAM KHẢO'),
+            )
+
+    if profile not in document_rules.ADMIN and (
+        spec.get('running_header') or spec.get('running_footer') or spec.get('page_numbers')
+    ):
+        build_docx.add_running_header_footer(
+            doc,
+            header_text=spec.get('running_header'),
+            footer_text=spec.get('running_footer'),
+            page_numbers=bool(spec.get('page_numbers', True)),
+            show_first=bool(spec.get('show_first_page_number', False)),
+            palette=palette,
+            profile=profile,
+        )
 
     if profile in document_rules.ADMIN:
         _render_official_footer(doc, spec, profile)

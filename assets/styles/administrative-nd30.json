@@ -1,0 +1,12 @@
+{
+  "id": "administrative",
+  "label": "Profile B: Vietnamese Administrative Document (NĐ 30/2020/NĐ-CP)",
+  "page_cm": [21.0, 29.7],
+  "margins_cm": {"left": [3.0, 3.5], "right": [1.5, 2.0], "top": [2.0, 2.5], "bottom": [2.0, 2.5]},
+  "font": "Times New Roman",
+  "body_size_pt": 13,
+  "line_spacing": 1.15,
+  "palette": "monochrome",
+  "page_number_position": "header",
+  "show_first_page_number": false
+}

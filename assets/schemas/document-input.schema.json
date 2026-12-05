@@ -13,6 +13,7 @@
         "office",
         "administrative",
         "academic",
+        "professional",
         "proposal",
         "minutes-administrative",
         "minutes-general",
@@ -43,6 +44,29 @@
     },
     "title": {"type": "string"},
     "subtitle": {"type": "string"},
+    "palette": {"type": "string", "enum": ["monochrome", "consulting-navy", "emerald-exec", "slate-minimal"]},
+    "auto_heading_numbering": {
+      "oneOf": [
+        {"type": "boolean"},
+        {"type": "string", "enum": ["decimal", "chapter"]}
+      ]
+    },
+    "cover_page": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "organization": {"type": "string"},
+        "title": {"type": "string"},
+        "subtitle": {"type": "string"},
+        "metadata_rows": {"type": "array"},
+        "location": {"type": "string"},
+        "year": {"type": "string"}
+      }
+    },
+    "running_header": {"type": "string"},
+    "running_footer": {"type": "string"},
+    "page_numbers": {"type": "boolean"},
+    "show_first_page_number": {"type": "boolean"},
     "metadata": {
       "type": "array",
       "items": {"type": "string"}
@@ -124,6 +148,9 @@
                 "items": {"type": "number", "exclusiveMinimum": 0}
               },
               "font_size_pt": {"type": "number", "exclusiveMinimum": 0},
+              "zebra": {"type": "boolean"},
+              "caption": {"type": "string"},
+              "source": {"type": "string"},
               "parse_math": {"type": "boolean"}
             },
             "required": ["type", "headers", "rows"],
@@ -142,6 +169,102 @@
           },
           {
             "properties": {
+              "type": {"const": "toc"},
+              "title": {"type": "string"},
+              "levels": {"type": "string"},
+              "page_break_after": {"type": "boolean"}
+            },
+            "required": ["type"],
+            "additionalProperties": false
+          },
+          {
+            "properties": {
+              "type": {"const": "list_of_tables"},
+              "title": {"type": "string"},
+              "page_break_after": {"type": "boolean"}
+            },
+            "required": ["type"],
+            "additionalProperties": false
+          },
+          {
+            "properties": {
+              "type": {"const": "list_of_figures"},
+              "title": {"type": "string"},
+              "page_break_after": {"type": "boolean"}
+            },
+            "required": ["type"],
+            "additionalProperties": false
+          },
+          {
+            "properties": {
+              "type": {"const": "quote"},
+              "text": {"type": "string"},
+              "attribution": {"type": "string"}
+            },
+            "required": ["type", "text"],
+            "additionalProperties": false
+          },
+          {
+            "properties": {
+              "type": {"const": "callout"},
+              "title": {"type": "string"},
+              "text": {"type": "string"},
+              "variant": {"type": "string", "enum": ["info", "warn", "success"]}
+            },
+            "required": ["type", "text"],
+            "additionalProperties": false
+          },
+          {
+            "properties": {
+              "type": {"const": "kpi_grid"},
+              "items": {"type": "array", "minItems": 1}
+            },
+            "required": ["type", "items"],
+            "additionalProperties": false
+          },
+          {
+            "properties": {
+              "type": {"const": "columns"},
+              "columns": {"type": "array", "minItems": 2}
+            },
+            "required": ["type", "columns"],
+            "additionalProperties": false
+          },
+          {
+            "properties": {
+              "type": {"const": "figure"},
+              "path": {"type": "string"},
+              "caption": {"type": "string"},
+              "width_cm": {"type": "number", "exclusiveMinimum": 0},
+              "source": {"type": "string"}
+            },
+            "required": ["type", "path"],
+            "additionalProperties": false
+          },
+          {
+            "properties": {
+              "type": {"enum": ["chart", "diagram"]},
+              "kind": {"type": "string", "enum": ["bar", "line", "diagram"]},
+              "chart_kind": {"type": "string", "enum": ["bar", "line"]},
+              "title": {"type": "string"},
+              "caption": {"type": "string"},
+              "source": {"type": "string"},
+              "width_cm": {"type": "number", "exclusiveMinimum": 0}
+            },
+            "required": ["type"]
+          },
+          {
+            "properties": {
+              "type": {"const": "bibliography"},
+              "title": {"type": "string"},
+              "style": {"type": "string", "enum": ["ieee", "apa"]},
+              "entries": {"type": "array", "minItems": 1}
+            },
+            "required": ["type", "entries"],
+            "additionalProperties": false
+          },
+          {
+            "properties": {
               "type": {"const": "page_break"}
             },
             "required": ["type"],
@@ -154,6 +277,7 @@
       "type": "array",
       "items": {"type": "string"}
     },
+    "bibliography": {},
     "signer": {
       "type": "object",
       "additionalProperties": false,
