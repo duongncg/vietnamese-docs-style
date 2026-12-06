@@ -2,7 +2,7 @@
   "id": "academic",
   "label": "Profile A: Vietnamese Academic Report",
   "page_cm": [21.0, 29.7],
-  "margins_cm": {"left": 3.0, "right": 2.0, "top": 2.5, "bottom": 2.5},
+  "margins_cm": {"left": 2.5, "right": 2.0, "top": 2.5, "bottom": 2.5},
   "font": "Times New Roman",
   "body_size_pt": 13,
   "line_spacing": 1.15,

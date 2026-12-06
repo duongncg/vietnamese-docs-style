@@ -34,6 +34,16 @@ def test_three_design_profiles_and_eleven_centralized_styles():
     build_docx.setup_document(admin_doc, profile='administrative')
     assert admin_doc.styles['Heading 1'].font.color.rgb == RGBColor(0, 0, 0)
 
+    # Regression guard: academic default printable width must stay 16.5 cm (2.5/2.0/2.5/2.5)
+    acad_doc = Document()
+    build_docx.setup_document(acad_doc, profile='academic')
+    sec = acad_doc.sections[0]
+    assert round(sec.left_margin.cm, 2) == 2.5
+    assert round(sec.right_margin.cm, 2) == 2.0
+    assert round(sec.top_margin.cm, 2) == 2.5
+    assert round(sec.bottom_margin.cm, 2) == 2.5
+    assert build_docx._printable_width_cm(acad_doc) == 16.5
+
     # Ensure professional applies consulting-navy primary color
     pro_doc = Document()
     build_docx.setup_document(pro_doc, profile='professional', palette='consulting-navy')
