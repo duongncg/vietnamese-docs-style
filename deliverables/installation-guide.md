@@ -32,6 +32,7 @@ vndocs doctor
 | Profile | Use Case | Key Defaults |
 | --- | --- | --- |
 | `academic` | Báo cáo học phần, tiểu luận, đồ án, luận văn | A4, `Times New Roman` 13pt, `#000000`, `2.5/2.0/2.5/2.5 cm` (configurable) |
+| `huce` | Đồ án, luận văn, báo cáo tốt nghiệp ĐH Xây dựng Hà Nội (HUCE) | A4, `Times New Roman` 13pt, `#000000`, `3.5/2.0/2.5/2.5 cm` (printable `15.5 cm`), justify, indent `1.27 cm`, spacing `1.5` (verify latest HUCE guideline) |
 | `administrative` | Công văn, thông báo, tờ trình, quyết định (NĐ 30/2020/NĐ-CP) | A4, Quốc hiệu 2×2, `Nơi nhận:` + ký, lề NĐ30 (`3.0-3.5 / 1.5-2.0 / 2.0-2.5 cm`) |
 | `professional` | Báo cáo quản trị, phân tích, kỹ thuật CNTT | A4, `Calibri` 11pt, palette `consulting-navy`, callout, KPI grid, biểu đồ/sơ đồ |
 | `party` | Văn bản của Đảng (QĐ 399-QĐ/TW & HD 05-HD/VPTW) | A4, `Times New Roman` 14pt, giãn dòng `20pt` Exactly, lề `30/15/20/20 mm` |
@@ -39,7 +40,13 @@ vndocs doctor
 
 ## 5. Common Workflows & Troubleshooting
 
-- **Create DOCX from JSON:** `vndocs create spec.json out.docx --validate`
+- **Create DOCX from JSON:** `vndocs create spec.json out.docx --validate` (or override profile: `vndocs generate spec.json out_huce.docx --profile huce --validate`)
+- **Override profile rules with `--config`:**
+  ```bash
+  vndocs generate spec.json out_huce.docx --profile huce --config custom-huce.json --validate
+  # Example custom-huce.json:
+  # {"profile": "huce", "margins_cm": {"left": [3.0, 3.0]}, "line_spacing": 1.3}
+  ```
 - **Reformat existing DOCX:** `vndocs format messy.docx clean.docx --profile academic --add-toc`
 - **Run Visual QA:** `vndocs qa out.docx --profile academic --renderer auto --output-dir artifacts/qa --report-md artifacts/qa/qa.md`
 - **Troubleshooting:**

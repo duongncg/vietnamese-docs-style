@@ -4,7 +4,12 @@ import math
 from copy import deepcopy
 from pathlib import Path
 
-PROFILES = ('office', 'administrative', 'academic', 'professional', 'proposal',
+try:
+    from . import design_profiles
+except ImportError:
+    import design_profiles
+
+PROFILES = ('office', 'administrative', 'academic', 'huce', 'professional', 'proposal',
             'minutes-administrative', 'minutes-general', 'party', 'custom')
 # Profiles with an official layout: hidden first-page PAGE field, 1 cm first-line
 # indent and plain-text dash bullets. 'party' follows Hướng dẫn 05-HD/VPTW (2026).
@@ -15,22 +20,21 @@ PARTY_MARGINS_CM = {'left': [3.0, 3.0], 'right': [1.5, 1.5], 'top': [2.0, 2.0], 
 def load_rules(profile='administrative', config=None):
     if profile not in PROFILES:
         raise ValueError(f'Unknown profile: {profile}')
+    prof = design_profiles.DESIGN_PROFILES[profile]
     rules = {
-        'profile': profile, 'source': 'Skill defaults; not a compliance certificate',
-        'font': None if profile == 'custom' else ('Calibri' if profile == 'professional' else 'Times New Roman'),
-        'color': None if profile in ('custom', 'professional') else '000000',
-        'body_size_pt': 14 if profile == 'party' else (11 if profile == 'professional' else 13), 'line_spacing': 1.15,
-        'line_spacing_exact_pt': 20 if profile == 'party' else None,
-        'page_number_size_pt': 14 if profile == 'party' else (10 if profile == 'professional' else 13),
-        'page_cm': None if profile == 'custom' else [21.0, 29.7],
+        'profile': profile,
+        'source': prof.get('source', 'Skill defaults; not a compliance certificate'),
+        'font': prof['font'],
+        'color': prof.get('color'),
+        'body_size_pt': prof['body_size_pt'],
+        'alignment': prof.get('alignment', 'justify'),
+        'first_line_indent_cm': prof.get('first_line_indent_cm'),
+        'line_spacing': prof['line_spacing'],
+        'line_spacing_exact_pt': prof.get('line_spacing_exact_pt'),
+        'page_number_size_pt': prof.get('page_number_size_pt', 13),
+        'page_cm': deepcopy(prof['page_cm']),
         'allow_landscape': profile != 'custom',
-        'margins_cm': (deepcopy(PARTY_MARGINS_CM) if profile == 'party'
-                       else {'left': [3.0, 3.5], 'right': [1.5, 2.0],
-                             'top': [2.0, 2.5], 'bottom': [2.0, 2.5]}
-                       if profile in ADMIN
-                       else {'left': [1.8, 3.0], 'right': [1.5, 2.5],
-                             'top': [1.8, 3.0], 'bottom': [1.8, 3.0]}
-                       if profile == 'professional' else {}),
+        'margins_cm': deepcopy(prof.get('margins_bounds_cm') or {}),
         'sections': [], 'style_rules': {}, 'required_text': [], 'forbid_bullets': False,
         'forbid_shading': False,
     }
@@ -93,6 +97,11 @@ def _validate(rules):
     for key in ('body_size_pt', 'line_spacing', 'page_number_size_pt'):
         if not number(rules[key]) or rules[key] <= 0:
             raise ValueError(f'{key} must be positive')
+    if rules['alignment'] not in ('left', 'center', 'right', 'justify'):
+        raise ValueError("alignment must be one of 'left', 'center', 'right', 'justify'")
+    indent = rules['first_line_indent_cm']
+    if indent is not None and (not number(indent) or indent < 0):
+        raise ValueError('first_line_indent_cm must be null or non-negative')
     exact = rules['line_spacing_exact_pt']
     if exact is not None and (not number(exact) or exact <= 0):
         raise ValueError('line_spacing_exact_pt must be null or positive')

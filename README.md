@@ -154,7 +154,7 @@ Ngược lại, văn bản tiếng Việt trong công việc thực tế **chị
 
 ## Tính năng chính
 
-- Chọn thể thức phù hợp với loại văn bản và nơi tiếp nhận thông qua **9 profile** (gồm Profile A `academic`, Profile B `administrative` theo NĐ30/2020, Profile C `professional` phong cách Modern Editorial / Consulting với palette màu, callout, KPI dashboard, biểu đồ & sơ đồ vector, cùng `party`, `office`, `proposal`, `minutes-*`, `custom`).
+- Chọn thể thức phù hợp với loại văn bản và nơi tiếp nhận thông qua **10 profile** (gồm Profile A `academic`, `huce` dành cho đồ án/luận văn Trường ĐH Xây dựng Hà Nội, Profile B `administrative` theo NĐ30/2020, Profile C `professional` phong cách Modern Editorial / Consulting với palette màu, callout, KPI dashboard, biểu đồ & sơ đồ vector, cùng `party`, `office`, `proposal`, `minutes-*`, `custom`).
 - Hệ thống **11 Word Styles tập trung** (`Normal`, `Title`, `Subtitle`, `Heading 1/2/3`, `Caption`, `Quote`, `Table Text`, `Bibliography`, `Equation`), tự động đánh số heading, tạo `Mục lục` / `Danh mục Bảng` / `Danh mục Hình` thật bằng Word field (`TOC`, `SEQ`), trích dẫn IEEE/APA, và định dạng lại DOCX có sẵn (`vndocs format`) bảo toàn 100% nội dung.
 - Quy trình **Visual QA tự động (`vndocs qa`)**: kiểm tra 11 nhóm lỗi bố cục qua OOXML + PDF + PNG (trang trắng, tràn bảng, cắt nội dung, heading lẻ cuối trang, caption tách khỏi hình/bảng, lỗi công thức, lỗi font tiếng Việt, số trang, mục lục) bằng LibreOffice hoặc Microsoft Word COM (`--renderer auto`).
 - Sinh file `.docx` đa profile từ JSON đúng [JSON Schema](assets/schemas/document-input.schema.json) (`vndocs generate ... --validate`), hỗ trợ sẵn chuyển đổi công thức toán học KaTeX/LaTeX (`$...$`, `$$...$$`, `\(...\)`, `\[...\]` và khối `type: "math"`) sang công thức Word OMML bản địa (`vndocs math`), điền token `{{name}}` (`vndocs fill`) hoặc vá vị trí xác minh bằng `vndocs edit --source-sha256`, giữ nguyên XML ngoài vùng sửa.
@@ -168,6 +168,7 @@ Ngược lại, văn bản tiếng Việt trong công việc thực tế **chị
 | Profile | Nhóm tài liệu | Rule & Validator | Starter template / Cấu hình tham chiếu |
 | --- | --- | --- | --- |
 | `academic` | Báo cáo học thuật, tiểu luận, nghiên cứu, đề cương, đề thi | Đầy đủ | [`academic-short-report`](assets/templates/academic-short-report.docx), [`exam-paper`](assets/templates/exam-paper.docx), [`thesis-research-outline`](assets/templates/thesis-research-outline.docx) |
+| `huce` | Đồ án, luận văn, báo cáo tốt nghiệp ĐH Xây dựng Hà Nội (HUCE — mặc định đề xuất: A4, TNR 13pt, lề `3.5/2.0/2.5/2.5 cm`, vùng in `15.5 cm`, thụt đầu dòng `1.27 cm`, giãn dòng `1.5`; cần đối chiếu hướng dẫn chính thức mới nhất của trường) | Đầy đủ | [`huce-default.json`](assets/styles/huce-default.json) |
 | `professional` | Báo cáo quản trị, phân tích, kinh doanh, kỹ thuật CNTT | Đầy đủ | [`professional-report.md`](references/professional-report.md), [`professional-consulting.json`](assets/styles/professional-consulting.json) |
 | `office` | Thông báo, ghi nhớ, báo cáo nội bộ văn phòng | Builder & validator | Dựng qua `build_docx` hoặc mẫu tổ chức |
 | `minutes-general` | Biên bản họp nhóm, họp nội bộ doanh nghiệp | Đầy đủ | [`office-minutes`](assets/templates/office-minutes.docx) |
@@ -282,6 +283,9 @@ vndocs render artifacts/demo/office-filled.docx --png
 - **Sinh DOCX từ JSON đa profile + tự kiểm tra ngay:**
   ```bash
   vndocs generate assets/schemas/examples/academic-report.json artifacts/bao-cao-hoc-thuat.docx --validate
+  vndocs generate assets/schemas/examples/academic-report.json artifacts/do-an-huce.docx --profile huce --validate
+  vndocs format source.docx artifacts/do-an-huce-formatted.docx --profile huce --add-toc
+  vndocs validate artifacts/do-an-huce.docx --profile huce
   vndocs generate assets/schemas/examples/nd30-dispatch.json artifacts/cong-van.docx --validate
   vndocs generate assets/schemas/examples/party-resolution.json artifacts/nq-chibo.docx --validate
   ```
@@ -485,7 +489,7 @@ In practice, Vietnamese documents follow **strict statutory and institutional ru
 
 ## Key Features
 
-- Context-routed formatting across 8 profiles (`academic`, `office`, `minutes-general`, `proposal`, `administrative`, `party`, `minutes-administrative`, `custom`) plus [`legal-normative.json`](assets/rules/legal-normative.json), keeping Decree 30/2020/NĐ-CP, Party guidelines (QĐ 399-QĐ/TW & HD 05-HD/VPTW), academic reports, and corporate minutes separated.
+- Context-routed formatting across 10 profiles (`academic`, `huce`, `professional`, `office`, `minutes-general`, `proposal`, `administrative`, `party`, `minutes-administrative`, `custom`) plus [`legal-normative.json`](assets/rules/legal-normative.json), keeping Decree 30/2020/NĐ-CP, Party guidelines (QĐ 399-QĐ/TW & HD 05-HD/VPTW), HUCE capstone/thesis defaults, academic reports, and corporate minutes separated.
 - Declarative multi-profile JSON generation (`vndocs generate --validate`, [JSON Schema](assets/schemas/document-input.schema.json)) with built-in KaTeX/LaTeX (`$...$`, `$$...$$`, `\(...\)`, `\[...\]`, and `type: "math"`) compilation to native editable Word OMML equations (`vndocs math`), `{{token}}` template filling (`vndocs fill`), and SHA256-verified slot patching (`vndocs edit`) preserving untouched ZIP members.
 - Controlled layout editing on existing `.docx` files (`vndocs map` -> screenshot/Set-of-Mark `--annotate-marks` grounding -> `vndocs layout-edit` across 13 ops with optional `--track-changes` & Word 365 namespace preservation -> `vndocs diff-layout`), plus profile-safe auto-pagination (`vndocs paginate`) to absorb orphan signature blocks or meet target page budgets without modifying text (`xml_ntpr == 1.0`), and `vndocs normalize-ooxml` to enforce ECMA-376 child element ordering on OOXML parts modified outside `layout-edit`.
 - Template inspection and lossless `Ð` (`U+00D0` -> `Đ` `U+0110`) encoding normalization (`vndocs inspect --normalize-output`), plus structural and style validation (`vndocs validate`) with an explicit `unchecked` list.

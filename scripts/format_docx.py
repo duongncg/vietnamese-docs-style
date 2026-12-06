@@ -172,13 +172,14 @@ def format_document(
                     section.page_width, section.page_height = Cm(h_cm), Cm(w_cm)
                 else:
                     section.page_width, section.page_height = Cm(w_cm), Cm(h_cm)
-            margins = spec['margins_cm']
-            if not margins and profile != 'custom':
+            margins = dict(spec['margins_cm'])
+            if profile != 'custom':
                 m_def = prof_defaults.get('margins_cm') or {'left': 2.5, 'right': 2.0, 'top': 2.5, 'bottom': 2.5}
-                margins = {side: [val, val] for side, val in m_def.items()}
-            elif profile == 'professional' and config is None:
-                m_def = prof_defaults['margins_cm']
-                margins = {side: [val, val] for side, val in m_def.items()}
+                if profile == 'professional' and config is None:
+                    margins = {side: [val, val] for side, val in m_def.items()}
+                else:
+                    for side, val in m_def.items():
+                        margins.setdefault(side, [val, val])
             for side, bounds in margins.items():
                 setattr(section, side + '_margin', Cm(bounds[0]))
 
@@ -289,13 +290,14 @@ def format_document(
             for n in st._element.iter(qn('w:instrText'))
         )
         if not has_page_field or header_text or footer_text:
-            pos = 'header' if profile in document_rules.ADMIN else 'footer'
+            pos = prof_defaults.get('page_number_position', 'header' if profile in document_rules.ADMIN else 'footer')
+            show_first = bool(prof_defaults.get('show_first_page_number', profile not in document_rules.ADMIN and profile != 'academic'))
             build_docx.add_running_header_footer(
                 doc,
                 header_text=header_text,
                 footer_text=footer_text,
                 page_numbers=(page_numbers and not has_page_field),
-                show_first=(profile not in document_rules.ADMIN and profile != 'academic'),
+                show_first=show_first,
                 position=pos,
                 size_pt=float(rules.get('page_number_size_pt', 11)),
                 palette=palette,

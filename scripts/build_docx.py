@@ -136,13 +136,14 @@ def setup_document(doc, profile='administrative', config=None, *, palette=None):
             section.page_width, section.page_height = map(Cm, spec['page_cm'])
             section.orientation = (WD_ORIENT.LANDSCAPE if spec['page_cm'][0] > spec['page_cm'][1]
                                    else WD_ORIENT.PORTRAIT)
-        margins = spec['margins_cm']
-        if not margins and profile != 'custom':
+        margins = dict(spec['margins_cm'])
+        if profile != 'custom':
             m_def = prof_defaults.get('margins_cm') or {'left': 2.5, 'right': 2.0, 'top': 2.5, 'bottom': 2.5}
-            margins = {side: [value, value] for side, value in m_def.items()}
-        elif profile == 'professional' and config is None:
-            m_def = prof_defaults['margins_cm']
-            margins = {side: [value, value] for side, value in m_def.items()}
+            if profile == 'professional' and config is None:
+                margins = {side: [value, value] for side, value in m_def.items()}
+            else:
+                for side, value in m_def.items():
+                    margins.setdefault(side, [value, value])
         for side, bounds in margins.items():
             setattr(section, side + '_margin', Cm(bounds[0]))
     setup_styles(doc, rules, palette=palette)
@@ -198,6 +199,14 @@ def setup_styles(doc, rules=None, *, palette=None):
     base_size = rules['body_size_pt']
     line_sp = (Pt(rules['line_spacing_exact_pt'])
                if rules['line_spacing_exact_pt'] else rules['line_spacing'])
+    first_line_indent_cm = rules.get('first_line_indent_cm')
+    align_map = {
+        'left': WD_ALIGN_PARAGRAPH.LEFT,
+        'center': WD_ALIGN_PARAGRAPH.CENTER,
+        'right': WD_ALIGN_PARAGRAPH.RIGHT,
+        'justify': WD_ALIGN_PARAGRAPH.JUSTIFY,
+    }
+    body_align = align_map.get(rules.get('alignment', 'justify'), WD_ALIGN_PARAGRAPH.JUSTIFY)
 
     # Ensure all 11 centralized Word styles exist and inherit cleanly from Normal
     for name in CORE_STYLE_NAMES:
@@ -214,6 +223,8 @@ def setup_styles(doc, rules=None, *, palette=None):
             style.paragraph_format.space_before = Pt(8 if profile == 'professional' else 12)
             style.paragraph_format.space_after = Pt(6)
             style.paragraph_format.keep_with_next = True
+            if first_line_indent_cm is not None:
+                style.paragraph_format.first_line_indent = Cm(0)
             if resolved_palette:
                 _set_style_font_and_color(style, None, resolved_palette['primary'])
             if style.element.pPr is not None:
@@ -226,6 +237,8 @@ def setup_styles(doc, rules=None, *, palette=None):
             style.paragraph_format.space_before = Pt(0)
             style.paragraph_format.space_after = Pt(10)
             style.paragraph_format.keep_with_next = True
+            if first_line_indent_cm is not None:
+                style.paragraph_format.first_line_indent = Cm(0)
             if resolved_palette:
                 _set_style_font_and_color(style, None, resolved_palette['muted'])
         elif name == 'Heading 1':
@@ -234,6 +247,8 @@ def setup_styles(doc, rules=None, *, palette=None):
             style.paragraph_format.keep_with_next = True
             style.paragraph_format.space_before = Pt(14)
             style.paragraph_format.space_after = Pt(6)
+            if first_line_indent_cm is not None:
+                style.paragraph_format.first_line_indent = Cm(0)
             if resolved_palette:
                 _set_style_font_and_color(style, None, resolved_palette['primary'])
         elif name == 'Heading 2':
@@ -242,6 +257,8 @@ def setup_styles(doc, rules=None, *, palette=None):
             style.paragraph_format.keep_with_next = True
             style.paragraph_format.space_before = Pt(10)
             style.paragraph_format.space_after = Pt(4)
+            if first_line_indent_cm is not None:
+                style.paragraph_format.first_line_indent = Cm(0)
             if resolved_palette:
                 _set_style_font_and_color(style, None, resolved_palette['accent'])
         elif name == 'Heading 3':
@@ -251,6 +268,8 @@ def setup_styles(doc, rules=None, *, palette=None):
             style.paragraph_format.keep_with_next = True
             style.paragraph_format.space_before = Pt(8)
             style.paragraph_format.space_after = Pt(4)
+            if first_line_indent_cm is not None:
+                style.paragraph_format.first_line_indent = Cm(0)
             if resolved_palette:
                 _set_style_font_and_color(style, None, resolved_palette['primary'])
         elif name == 'Caption':
@@ -258,6 +277,8 @@ def setup_styles(doc, rules=None, *, palette=None):
             style.font.italic = True
             style.paragraph_format.space_before = Pt(4)
             style.paragraph_format.space_after = Pt(6)
+            if first_line_indent_cm is not None:
+                style.paragraph_format.first_line_indent = Cm(0)
             if resolved_palette:
                 _set_style_font_and_color(style, None, resolved_palette['muted'])
         elif name == 'Quote':
@@ -268,6 +289,8 @@ def setup_styles(doc, rules=None, *, palette=None):
             style.paragraph_format.space_before = Pt(6)
             style.paragraph_format.space_after = Pt(6)
             style.paragraph_format.line_spacing = 1.15
+            if first_line_indent_cm is not None:
+                style.paragraph_format.first_line_indent = Cm(0)
             if resolved_palette:
                 _set_style_font_and_color(style, None, resolved_palette['muted'])
         elif name == 'Table Text':
@@ -304,14 +327,14 @@ def setup_styles(doc, rules=None, *, palette=None):
             lstyle.paragraph_format.widow_control = True
 
     normal = doc.styles['Normal'].paragraph_format
-    normal.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
+    normal.alignment = body_align
     normal.space_after = Pt(6)
     normal.line_spacing = line_sp
     normal.widow_control = True
     if resolved_palette:
         _set_style_font_and_color(doc.styles['Normal'], None, resolved_palette['text'])
-    if profile in ADMIN:
-        normal.first_line_indent = Cm(1)
+    if first_line_indent_cm is not None:
+        normal.first_line_indent = Cm(first_line_indent_cm)
 
     for name, spec in rules['style_rules'].items():
         style = _ensure_paragraph_style(doc, name, base_name=None if name == 'Normal' else 'Normal')
@@ -1332,6 +1355,8 @@ def add_running_header_footer(
             if str(hdr.part.partname) not in seen:
                 seen.add(str(hdr.part.partname))
                 hp = hdr.paragraphs[0] if len(hdr.paragraphs) == 1 and not hdr.paragraphs[0].text else hdr.add_paragraph()
+                if 'Normal' in doc.styles:
+                    hp.style = doc.styles['Normal']
                 hp.alignment = WD_ALIGN_PARAGRAPH.RIGHT
                 hp.paragraph_format.first_line_indent = Cm(0)
                 hr = hp.add_run(header_text)
@@ -1344,6 +1369,8 @@ def add_running_header_footer(
             if str(story.part.partname) not in seen or position == 'footer':
                 seen.add(str(story.part.partname))
                 fp = story.paragraphs[0] if len(story.paragraphs) == 1 and not story.paragraphs[0].text else story.add_paragraph()
+                if 'Normal' in doc.styles:
+                    fp.style = doc.styles['Normal']
                 fp.alignment = WD_ALIGN_PARAGRAPH.CENTER if not footer_text else WD_ALIGN_PARAGRAPH.RIGHT
                 fp.paragraph_format.first_line_indent = Cm(0)
                 if footer_text:

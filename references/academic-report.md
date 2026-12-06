@@ -6,6 +6,7 @@ tra hướng dẫn/file gốc trước khi nhận đạt chuẩn trường.
 
 Không có mẫu: A4, Times New Roman, body 13pt, đen là mặc định có thể đổi;
 lề, giãn dòng và số trang chọn nhất quán, công bố khi cần. Không ép lề hành chính.
+Riêng đồ án/luận văn Trường Đại học Xây dựng Hà Nội (HUCE) có profile riêng `--profile huce` (`assets/styles/huce-default.json`: A4, lề `3.5/2.0/2.5/2.5 cm`, vùng in `15.5 cm`, Times New Roman 13pt, justify, thụt đầu dòng `1.27 cm`, giãn dòng `1.5` — cần đối chiếu với hướng dẫn chính thức mới nhất của HUCE trước khi coi là chuẩn bắt buộc).
 
 Cấu trúc theo loại: báo cáo nghiên cứu thực nghiệm có thể dùng mở đầu, phương
 pháp, kết quả, thảo luận, kết luận; bài tập tổng quan hoặc báo cáo thực tập cần

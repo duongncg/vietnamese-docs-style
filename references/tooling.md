@@ -31,12 +31,13 @@ Không chạy `setup_document` hay `generate_docx.py` lên template cần bảo 
 
 ```bash
 python scripts/generate_docx.py assets/schemas/examples/nd30-dispatch.json output.docx --validate
+python scripts/generate_docx.py assets/schemas/examples/academic-report.json output-huce.docx --profile huce --validate
 python scripts/generate_docx.py - -o output.docx --validate < input.json
 python scripts/generate_docx.py --json-string '{"profile":"party","body":[{"type":"paragraph","text":"Nội dung"}]}' -o output.docx
 python scripts/inspect_docx.py template.docx --normalize-output clean-template.docx
 ```
 
-- `generate_docx.py`: nhận file JSON, `-` (`stdin`) hoặc `--json-string` đúng theo `assets/schemas/document-input.schema.json`, hỗ trợ đa profile (`administrative`, `party`, `academic`, `office`, `proposal`, `minutes-general`, `minutes-administrative`, `custom`), tùy chọn `--config` (ví dụ `assets/rules/legal-normative.json`), `--validate` và `--draft`. Mặc định tự chuyển công thức KaTeX/LaTeX (`$...$`, `$$...$$`, `\(...\)`, `\[...\]`) và khối `type: "math"` thành Word OMML (tắt bằng `"parse_math": false`). Output bắt buộc có đuôi `.docx`.
+- `generate_docx.py`: nhận file JSON, `-` (`stdin`) hoặc `--json-string` đúng theo `assets/schemas/document-input.schema.json`, hỗ trợ đa profile (`administrative`, `party`, `academic`, `huce`, `professional`, `office`, `proposal`, `minutes-general`, `minutes-administrative`, `custom`), tùy chọn `--profile` để ghi đè profile khi chạy CLI, `--config` (ví dụ `assets/rules/legal-normative.json`), `--validate` và `--draft`. Mặc định tự chuyển công thức KaTeX/LaTeX (`$...$`, `$$...$$`, `\(...\)`, `\[...\]`) và khối `type: "math"` thành Word OMML (tắt bằng `"parse_math": false`). Output bắt buộc có đuôi `.docx`.
 - `math_omml.py` (`vndocs math "<latex>" [--display] [--align ...] [--number "(1)"] [--check] [--docx out.docx]`): chuyển đổi hoặc kiểm tra cú pháp KaTeX/LaTeX sang Word OMML (`<m:oMath>` / `<m:oMathPara>`), xem chi tiết ở [references/math-formulas.md](math-formulas.md).
 - `inspect_docx.py`: báo cáo SHA256, chữ ký số, kích thước/lề từng section, style đã dùng, font/màu kế thừa, các loại placeholder (`{{...}}`, `[CẦN BỔ SUNG: ...]`, `???`, `<...>`, chuỗi dấu chấm dài), thống kê công thức `math_equations` (`inline`, `display`, `total`) và phát hiện ký tự `Ð` (`U+00D0`), `ð` (`U+00F0`) hoặc lỗi `kính giửi`. Tùy chọn `--normalize-output` vá trực tiếp `<w:t>` theo kiểu giữ nguyên byte các ZIP member khác qua `docx_package` (từ chối file đã ký số).
 
@@ -57,9 +58,7 @@ trống rồi thay tất cả.
 ## Cấu hình quy tắc
 
 Ví dụ `assets/rules/custom-example.json`. Dùng cùng config khi tạo mới và kiểm tra.
-Các khóa: `profile`, `source`, `font`, `color`, `body_size_pt`, `line_spacing`,
-`page_cm`, `allow_landscape`, `margins_cm`, `sections`, `style_rules`, `required_text`,
-`forbid_bullets`, `forbid_shading`, `line_spacing_exact_pt`, `page_number_size_pt`.
+Các khóa: `profile`, `source`, `font`, `color`, `body_size_pt`, `alignment`, `first_line_indent_cm`, `line_spacing`, `page_cm`, `allow_landscape`, `margins_cm`, `sections`, `style_rules`, `required_text`, `forbid_bullets`, `forbid_shading`, `line_spacing_exact_pt`, `page_number_size_pt`.
 `line_spacing_exact_pt` (null hoặc số pt) đặt giãn dòng Exactly cho Normal, ưu tiên hơn
 `line_spacing`; `page_number_size_pt` là cỡ chữ field PAGE của profile có số trang.
 Profile `party` mặc định: lề 2,0/2,0/3,0/1,5 cm, body 14pt, Exactly 20pt, số trang

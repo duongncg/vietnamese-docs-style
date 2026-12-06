@@ -209,6 +209,8 @@ def _render_body_blocks(doc, spec, profile, rules, *, temp_dir=None, palette=Non
     spacing = Pt(rules['line_spacing_exact_pt']) if rules['line_spacing_exact_pt'] else rules['line_spacing']
     doc_parse_math = bool(spec.get('parse_math', True))
     text_font = rules['font'] or 'Times New Roman'
+    default_align = rules.get('alignment', 'justify')
+    default_indent_cm = float(rules.get('first_line_indent_cm') or 0.0)
     pal = design_profiles.get_palette(palette, profile=profile) if (palette or profile == 'professional') else None
     color = pal['text'] if pal else (rules['color'] or '000000')
 
@@ -231,12 +233,12 @@ def _render_body_blocks(doc, spec, profile, rules, *, temp_dir=None, palette=Non
             else:
                 getattr(build_docx, f'add_h{level}')(doc, text, parse_math=block_parse_math)
         elif kind == 'paragraph':
-            align_key = block.get('align', 'justify')
+            align_key = block.get('align', default_align)
             if align_key not in ALIGN_MAP:
                 raise ValueError(f'Unsupported alignment: {align_key}')
             bold = bool(block.get('bold', False))
             italic = bool(block.get('italic', False))
-            indent_cm = 1.0 if is_official and align_key in ('left', 'justify') else 0
+            indent_cm = default_indent_cm if align_key in ('left', 'justify') else 0
             text = block['text']
             if block_parse_math and math_omml.has_math(text):
                 segments = math_omml.split_math_segments(text)
@@ -452,14 +454,14 @@ def _render_official_footer(doc, spec, profile):
             _cell_para(right, name, size_pt=sig_size, bold=True, reuse_first=not reused_right)
 
 
-def generate_from_spec(spec, output_path, config=None):
+def generate_from_spec(spec, output_path, config=None, *, profile=None):
     """Build a styled DOCX document from a declarative dict spec and save to output_path."""
     if not isinstance(spec, dict):
         raise ValueError('Document spec must be a JSON object')
     out = Path(output_path)
     if out.suffix.lower() != '.docx':
         raise ValueError('Output path must end with .docx')
-    profile = spec.get('profile', 'administrative')
+    profile = profile or spec.get('profile', 'administrative')
     doc_kind = spec.get('doc_kind', 'named')
     if doc_kind not in ('named', 'dispatch'):
         raise ValueError('doc_kind must be "named" or "dispatch"')
@@ -507,6 +509,7 @@ def generate_from_spec(spec, output_path, config=None):
                 title=bib_cfg.get('title', 'TÀI LIỆU THAM KHẢO'),
             )
 
+    prof_defaults = design_profiles.DESIGN_PROFILES.get(profile, {})
     if profile not in document_rules.ADMIN and (
         spec.get('running_header') or spec.get('running_footer') or spec.get('page_numbers')
     ):
@@ -515,7 +518,9 @@ def generate_from_spec(spec, output_path, config=None):
             header_text=spec.get('running_header'),
             footer_text=spec.get('running_footer'),
             page_numbers=bool(spec.get('page_numbers', True)),
-            show_first=bool(spec.get('show_first_page_number', False)),
+            show_first=bool(spec.get('show_first_page_number', prof_defaults.get('show_first_page_number', False))),
+            position=prof_defaults.get('page_number_position', 'footer'),
+            size_pt=float(rules.get('page_number_size_pt', 13)),
             palette=palette,
             profile=profile,
         )
@@ -535,6 +540,12 @@ def main(argv=None):
     parser.add_argument('output_pos', nargs='?', help='Optional output .docx path (positional)')
     parser.add_argument('-o', '--output', dest='output_opt', help='Output .docx file path')
     parser.add_argument('--json-string', help='Inline JSON spec string instead of file input')
+    parser.add_argument(
+        '--profile',
+        choices=list(document_rules.PROFILES),
+        default=None,
+        help='Override or supply document profile (e.g. huce, academic, administrative)',
+    )
     parser.add_argument('--config', help='Optional JSON rules config (e.g. assets/rules/legal-normative.json)')
     parser.add_argument('--validate', action='store_true', help='Validate generated DOCX immediately')
     parser.add_argument('--draft', action='store_true', help='Allow [CẦN BỔ SUNG: ...] markers during validation')
@@ -560,11 +571,12 @@ def main(argv=None):
         else:
             raw = Path(args.input_source).read_text(encoding='utf-8-sig')
         spec = json.loads(raw)
-        out_path = generate_from_spec(spec, output, args.config)
+        out_path = generate_from_spec(spec, output, args.config, profile=args.profile)
     except (ValueError, OSError, json.JSONDecodeError) as exc:
         parser.error(str(exc))
 
-    result = {'output': str(out_path), 'profile': spec.get('profile', 'administrative')}
+    resolved_profile = args.profile or spec.get('profile', 'administrative')
+    result = {'output': str(out_path), 'profile': resolved_profile}
     exit_code = 0
     if args.validate:
         report = validate_docx.inspect_doc(out_path, result['profile'], args.config, draft=args.draft)

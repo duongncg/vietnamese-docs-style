@@ -56,7 +56,7 @@ kết quả tuân thủ. Không gọi sở thích định dạng là yêu cầu 
 - Văn bản của Đảng (cấp ủy, chi bộ, ban đảng): [references/party-documents.md](references/party-documents.md). Không dùng thể thức NĐ30 cho văn bản Đảng.
 - Văn bản quy phạm pháp luật: [references/legal-normative-documents.md](references/legal-normative-documents.md). Phân biệt với quyết định, nghị quyết cá biệt theo NĐ30.
 - Văn phong hành chính – công vụ, căn cứ, viện dẫn, cụm từ khuôn mẫu: [references/administrative-writing-style.md](references/administrative-writing-style.md).
-- Học thuật: [references/academic-report.md](references/academic-report.md).
+- Học thuật: [references/academic-report.md](references/academic-report.md) (gồm profile riêng `--profile huce` cho ĐH Xây dựng Hà Nội).
 - Báo cáo chuyên nghiệp / tư vấn (`professional`): [references/professional-report.md](references/professional-report.md).
 - Hệ thống Word Styles & Typography: [references/typography.md](references/typography.md).
 - Thiết kế bảng biểu: [references/tables.md](references/tables.md).
